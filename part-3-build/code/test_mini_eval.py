@@ -23,7 +23,9 @@ def test_extract_answer_uses_last_answer_line():
     assert me.extract_answer("just 4") == "just 4"
 
 
-@pytest.mark.parametrize("output", ["ANSWER: Canberra", "ANSWER: canberra.", "ANSWER: **Canberra**", "Canberra"])
+@pytest.mark.parametrize("output", [
+    "ANSWER: Canberra", "ANSWER: canberra.", "ANSWER: **Canberra**", "Canberra",
+    "**ANSWER:** Canberra", "ANSWER: **Canberra**.", 'ANSWER: "Canberra".'])
 def test_exact_accepts_equivalent_forms(output):
     assert me.grade_exact({"target": "Canberra"}, {"output": output})["score"] == 1.0
 

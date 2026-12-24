@@ -520,8 +520,8 @@ def build_report(out: Path) -> str:
     # pass@k / pass^k need binary outcomes and a fixed number of tries per sample.
     binary = all(r["score"] in (0.0, 1.0) for r in rows)
     reps = config["reps"]
-    if binary and reps > 1:
-        full = {sid: s for sid, s in by_sample.items() if len(s) == reps}
+    full = {sid: s for sid, s in by_sample.items() if len(s) == reps}
+    if binary and reps > 1 and full:
         lines += ["## Reliability", "", "| k | pass@k (any of k succeeds) | pass^k (all k succeed) |", "|---|---|---|"]
         for k in range(1, reps + 1):
             pk = mean(pass_at_k(reps, int(sum(s)), k) for s in full.values())

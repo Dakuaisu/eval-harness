@@ -56,7 +56,7 @@ class ModelMismatch(Exception):
 # ---------------------------------------------------------------------------
 def load_dataset(path: str) -> list[dict]:
     samples, seen = [], set()
-    for line_no, line in enumerate(Path(path).read_text().splitlines(), 1):
+    for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
         sample = json.loads(line)
@@ -167,7 +167,7 @@ def new_workspace(sample) -> Path:
     workspace = Path(tempfile.mkdtemp(prefix="eval_ws_")).resolve()
     for rel_path, content in sample.get("files", {}).items():   # starting files, if any
         (workspace / rel_path).parent.mkdir(parents=True, exist_ok=True)
-        (workspace / rel_path).write_text(content)
+        (workspace / rel_path).write_text(content, encoding="utf-8")
     return workspace
 
 
@@ -180,13 +180,13 @@ def run_agent_tool(workspace: Path, name: str, args: dict) -> str:
     if name == "write_file":
         path = inside(args["path"])
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(args["content"])
+        path.write_text(args["content"], encoding="utf-8")
         return f"wrote {args['path']}"
     if name == "read_file":
-        return inside(args["path"]).read_text()[:10_000]
+        return inside(args["path"]).read_text(encoding="utf-8")[:10_000]
     if name == "run_command":
         r = subprocess.run(args["command"], shell=True, cwd=workspace, capture_output=True,
-                           text=True, timeout=30)
+                           encoding="utf-8", errors="replace", timeout=30)
         return f"exit {r.returncode}\n{r.stdout[-4000:]}\n{r.stderr[-4000:]}"
     raise ValueError(f"unknown tool {name}")
 
@@ -243,7 +243,7 @@ def solve_oracle(sample, cfg):
         workspace = new_workspace(sample)
         for rel_path, content in sample["reference_files"].items():
             (workspace / rel_path).parent.mkdir(parents=True, exist_ok=True)
-            (workspace / rel_path).write_text(content)
+            (workspace / rel_path).write_text(content, encoding="utf-8")
         result["workspace"] = workspace
     return result
 
@@ -297,10 +297,10 @@ def run_hidden_tests(test_code: str, cwd: Path) -> tuple[bool, str]:
     """Run test code that the model never saw. It lives outside the model's folder."""
     with tempfile.TemporaryDirectory(prefix="eval_tests_") as tests_dir:
         test_file = Path(tests_dir) / "hidden_test.py"
-        test_file.write_text(test_code)
+        test_file.write_text(test_code, encoding="utf-8")
         try:
             r = subprocess.run([sys.executable, str(test_file)], cwd=cwd, capture_output=True,
-                               text=True, timeout=60, env={"PYTHONPATH": str(cwd), "PATH": "/usr/bin:/bin"})
+                               encoding="utf-8", errors="replace", timeout=60, env={"PYTHONPATH": str(cwd), "PATH": "/usr/bin:/bin"})
         except subprocess.TimeoutExpired:
             return False, "tests timed out"
     output_lines = (r.stdout + r.stderr).strip().splitlines()
@@ -312,7 +312,7 @@ def grade_python_tests(sample, result, cfg=None):
     blocks = re.findall(r"```(?:python)?\n(.*?)```", result["output"], re.DOTALL)
     code = blocks[-1] if blocks else result["output"]
     with tempfile.TemporaryDirectory(prefix="eval_code_") as work:
-        Path(work, "solution.py").write_text(code)
+        Path(work, "solution.py").write_text(code, encoding="utf-8")
         passed, log = run_hidden_tests(sample["tests"], Path(work))
     return {"score": float(passed), "explanation": log or "all tests passed"}
 
@@ -396,7 +396,7 @@ def failure_class(error: Exception) -> str:
 
 
 def read_jsonl(path: Path) -> list[dict]:
-    return [json.loads(l) for l in path.read_text().splitlines() if l.strip()] if path.exists() else []
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()] if path.exists() else []
 
 
 def cmd_run(cfg):
@@ -412,9 +412,9 @@ def cmd_run(cfg):
               "solver": cfg.solver, "model": cfg.model, "effort": cfg.effort, "max_tokens": cfg.max_tokens,
               "judge_model": cfg.judge_model, "reps": cfg.reps, "max_steps": cfg.max_steps}
     config_path = out / "config.json"
-    if config_path.exists() and json.loads(config_path.read_text()) != config:
+    if config_path.exists() and json.loads(config_path.read_text(encoding="utf-8")) != config:
         sys.exit(f"{out} was started with a different config; use a new --name")
-    config_path.write_text(json.dumps(config, indent=2))
+    config_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
 
     # Resume: skip (sample, rep) pairs that already have a result.
     done = {(r["id"], r["rep"]) for r in read_jsonl(out / "results.jsonl")}
@@ -422,7 +422,8 @@ def cmd_run(cfg):
     print(f"Running {len(jobs)} trials ({len(done)} already done) → {out}")
 
     with ThreadPoolExecutor(max_workers=cfg.workers) as pool, \
-            open(out / "results.jsonl", "a") as results_file, open(out / "errors.jsonl", "a") as errors_file:
+            open(out / "results.jsonl", "a", encoding="utf-8") as results_file, \
+            open(out / "errors.jsonl", "a", encoding="utf-8") as errors_file:
         futures = {pool.submit(run_one, s, rep, cfg): (s, rep) for s, rep in jobs}
         for n, future in enumerate(as_completed(futures), 1):
             sample, rep = futures[future]
@@ -436,14 +437,14 @@ def cmd_run(cfg):
                 print(f"  [{n}/{len(jobs)}] {sample['id']} rep {rep}: ERROR {failure_class(error)}: {error}")
                 continue
             trace = row.pop("transcript")
-            (out / "traces" / f"{row['id']}_rep{rep}.json").write_text(json.dumps(trace, indent=2))
+            (out / "traces" / f"{row['id']}_rep{rep}.json").write_text(json.dumps(trace, indent=2), encoding="utf-8")
             results_file.write(json.dumps(row) + "\n")
             results_file.flush()                                    # a crash can't lose finished work
             mark = {"ok": "✅" if row["score"] == 1 else ("🟡" if row["score"] > 0 else "❌")}.get(row["status"], "⚠️")
             print(f"  [{n}/{len(jobs)}] {mark} {row['id']} rep {rep}: {row['score']:.2f} ({row['status']})")
 
     report = build_report(out)
-    (out / "report.md").write_text(report)
+    (out / "report.md").write_text(report, encoding="utf-8")
     print("\n" + report)
 
 
@@ -498,7 +499,7 @@ def cost_usd(model: str, usage: dict) -> float:
 
 
 def build_report(out: Path) -> str:
-    config = json.loads((out / "config.json").read_text())
+    config = json.loads((out / "config.json").read_text(encoding="utf-8"))
     rows = read_jsonl(out / "results.jsonl")
     finished = {(r["id"], r["rep"]) for r in rows}
     # errors.jsonl keeps every failure; leave out the ones a resumed run has since completed.

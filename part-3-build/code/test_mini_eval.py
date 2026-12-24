@@ -7,6 +7,8 @@ No API key needed: a fake client stands in for the model.
 
 import json
 import math
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -131,6 +133,18 @@ def test_chat_run_scores_and_resumes(tmp_path, monkeypatch):
     # Running again must not repeat finished work (and so must not call the model).
     me.cmd_run(args)
     assert len(fake.calls) == 2
+
+
+@pytest.mark.parametrize("dataset", ["basics.jsonl", "agent_tasks.jsonl"])
+def test_every_file_is_opened_as_utf8(tmp_path, dataset):
+    # The default encoding depends on the system. On Windows it often can't store the report's symbols.
+    script = Path(me.__file__)
+    run = subprocess.run(
+        [sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning", str(script), "run",
+         str(script.parent / "datasets" / dataset), "--solver", "oracle", "--out", str(tmp_path), "--name", "utf8"],
+        capture_output=True, encoding="utf-8")
+    assert run.returncode == 0, run.stderr
+    assert (tmp_path / "utf8" / "errors.jsonl").read_text(encoding="utf-8") == ""
 
 
 def test_wrong_model_is_an_error_not_a_score(tmp_path, monkeypatch):

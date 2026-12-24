@@ -242,6 +242,7 @@ def solve_oracle(sample, cfg):
     if "reference_files" in sample:
         workspace = new_workspace(sample)
         for rel_path, content in sample["reference_files"].items():
+            (workspace / rel_path).parent.mkdir(parents=True, exist_ok=True)
             (workspace / rel_path).write_text(content)
         result["workspace"] = workspace
     return result

@@ -498,7 +498,10 @@ def cost_usd(model: str, usage: dict) -> float:
 
 def build_report(out: Path) -> str:
     config = json.loads((out / "config.json").read_text())
-    rows, errors = read_jsonl(out / "results.jsonl"), read_jsonl(out / "errors.jsonl")
+    rows = read_jsonl(out / "results.jsonl")
+    finished = {(r["id"], r["rep"]) for r in rows}
+    # errors.jsonl keeps every failure; leave out the ones a resumed run has since completed.
+    errors = [e for e in read_jsonl(out / "errors.jsonl") if (e["id"], e["rep"]) not in finished]
     by_sample = per_sample_scores(rows)
     sample_means = [mean(s) for s in by_sample.values() if s]
     score, ci = mean_and_ci(sample_means)

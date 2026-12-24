@@ -268,8 +268,8 @@ def extract_answer(output: str) -> str:
 
 
 def normalize(text: str) -> str:
-    text = text.lower().strip().strip("*_`\"'").rstrip(".")
-    return re.sub(r"\s+", " ", text)
+    text = re.sub(r"\s+", " ", text.lower())
+    return text.strip(" *_`\"'").rstrip(" *_`\"'.")
 
 
 def grade_exact(sample, result, cfg=None):

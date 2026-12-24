@@ -151,6 +151,18 @@ def test_report_is_written_when_no_sample_has_every_rep(tmp_path, monkeypatch):
     assert "harness errors: 1" in report and "## Reliability" not in report
 
 
+def test_errors_fixed_by_a_resumed_run_leave_the_report(tmp_path, monkeypatch):
+    dataset = write_dataset(tmp_path, [{"id": "q1", "input": "1+1?", "grader": "numeric", "target": 2}])
+    monkeypatch.setattr(me, "_client", FakeClient([
+        fake_response([text_block("ANSWER: 2")], model="other-model"), fake_response([text_block("ANSWER: 2")])]))
+    args = make_args(tmp_path, dataset)
+    report = Path(args.out) / "test" / "report.md"
+    me.cmd_run(args)
+    assert "harness errors: 1" in report.read_text()
+    me.cmd_run(args)
+    assert "harness errors: 0" in report.read_text()
+
+
 def test_truncated_answer_is_marked(tmp_path, monkeypatch):
     dataset = write_dataset(tmp_path, [{"id": "q1", "input": "1+1?", "grader": "numeric", "target": 2}])
     monkeypatch.setattr(me, "_client", FakeClient([fake_response([text_block("Let me think")], "max_tokens")]))

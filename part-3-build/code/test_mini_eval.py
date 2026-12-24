@@ -196,6 +196,15 @@ def test_agent_is_graded_on_end_state(tmp_path, monkeypatch):
     assert row["score"] == 1.0 and row["tool_calls"] == 1
 
 
+def test_oracle_creates_folders_for_reference_files(tmp_path):
+    dataset = write_dataset(tmp_path, [{
+        "id": "a1", "input": "make src/hello.txt", "grader": "workspace_tests",
+        "tests": "assert open('src/hello.txt').read() == 'hi'\n", "reference_files": {"src/hello.txt": "hi"}}])
+    args = make_args(tmp_path, dataset, solver="oracle")
+    me.cmd_run(args)
+    assert [r["score"] for r in me.read_jsonl(Path(args.out) / "test" / "results.jsonl")] == [1.0]
+
+
 def test_agent_that_only_claims_success_fails(tmp_path, monkeypatch):
     dataset = write_dataset(tmp_path, [{
         "id": "a1", "input": "make hello.txt", "grader": "workspace_tests",

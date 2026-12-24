@@ -84,7 +84,7 @@ python mini_eval.py run datasets/writing.jsonl --solver chat --reps 2     # uses
 
 ```python
 def load_dataset(path):
-    for line_no, line in enumerate(Path(path).read_text().splitlines(), 1):
+    for line_no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         sample = json.loads(line)
         # check required fields, duplicate ids, known grader...
 ```
@@ -151,7 +151,7 @@ Every grader has the same shape: `(sample, result, cfg) → {"score": 0..1, "exp
 ```python
 def run_hidden_tests(test_code, cwd):
     with tempfile.TemporaryDirectory() as tests_dir:     # outside the agent's folder
-        (Path(tests_dir) / "hidden_test.py").write_text(test_code)
+        (Path(tests_dir) / "hidden_test.py").write_text(test_code, encoding="utf-8")
         r = subprocess.run([sys.executable, ...], cwd=cwd, timeout=60, ...)
 ```
 

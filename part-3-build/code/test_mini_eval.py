@@ -141,6 +141,16 @@ def test_wrong_model_is_an_error_not_a_score(tmp_path, monkeypatch):
     assert me.read_jsonl(run / "errors.jsonl")[0]["class"] == "model_mismatch"
 
 
+def test_report_is_written_when_no_sample_has_every_rep(tmp_path, monkeypatch):
+    dataset = write_dataset(tmp_path, [{"id": "q1", "input": "1+1?", "grader": "numeric", "target": 2}])
+    monkeypatch.setattr(me, "_client", FakeClient([
+        fake_response([text_block("ANSWER: 2")]), fake_response([text_block("ANSWER: 2")], model="other-model")]))
+    args = make_args(tmp_path, dataset, reps=2)
+    me.cmd_run(args)
+    report = (Path(args.out) / "test" / "report.md").read_text()
+    assert "harness errors: 1" in report and "## Reliability" not in report
+
+
 def test_truncated_answer_is_marked(tmp_path, monkeypatch):
     dataset = write_dataset(tmp_path, [{"id": "q1", "input": "1+1?", "grader": "numeric", "target": 2}])
     monkeypatch.setattr(me, "_client", FakeClient([fake_response([text_block("Let me think")], "max_tokens")]))

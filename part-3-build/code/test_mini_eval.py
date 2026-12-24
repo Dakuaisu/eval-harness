@@ -149,6 +149,16 @@ def test_truncated_answer_is_marked(tmp_path, monkeypatch):
     assert me.read_jsonl(Path(args.out) / "test" / "results.jsonl")[0]["status"] == "truncated"
 
 
+def test_agent_tools_work_when_the_temp_folder_is_a_symlink(tmp_path, monkeypatch):
+    # On macOS, /tmp and /var are symlinks into /private.
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    monkeypatch.setattr(me.tempfile, "tempdir", str(tmp_path / "link"))
+    workspace = me.new_workspace({})
+    me.run_agent_tool(workspace, "write_file", {"path": "hello.txt", "content": "hi"})
+    assert me.run_agent_tool(workspace, "read_file", {"path": "hello.txt"}) == "hi"
+
+
 def test_agent_is_graded_on_end_state(tmp_path, monkeypatch):
     dataset = write_dataset(tmp_path, [{
         "id": "a1", "input": "make hello.txt", "grader": "workspace_tests",

@@ -163,7 +163,8 @@ AGENT_TOOLS = [
 
 def new_workspace(sample) -> Path:
     """A fresh, empty folder per trial, so no trial can see another's leftovers."""
-    workspace = Path(tempfile.mkdtemp(prefix="eval_ws_"))
+    # resolve(): macOS temp folders are symlinks, and run_agent_tool() compares real paths.
+    workspace = Path(tempfile.mkdtemp(prefix="eval_ws_")).resolve()
     for rel_path, content in sample.get("files", {}).items():   # starting files, if any
         (workspace / rel_path).parent.mkdir(parents=True, exist_ok=True)
         (workspace / rel_path).write_text(content)
